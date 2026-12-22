@@ -13,6 +13,8 @@ Schreibt bewegungsbild.png (Richtung als Farbe, Staerke als Helligkeit), bewegun
 immer gleich, dunkel = flimmert) und zeitfenster.png (sechs kurze Abschnitte nebeneinander, fuer wandernde
 Formen) und gibt Kennzahlen zurueck.
 """
+import argparse
+import math
 import os
 import sys
 
@@ -561,21 +563,60 @@ def versteckt(video, ordner, von=0.0, bis=None, ausschnitt=None, schnell=False, 
             "maske": m, "karte_bild": kb, "kandidaten": kand, "karte_datei": datei}
 
 
-if __name__ == "__main__":
-    a = sys.argv[1:]
-    if len(a) < 2:
-        sys.exit(__doc__)
-    aus, von, bis = None, 0.0, None
-    if "--ausschnitt" in a:
-        aus = [int(v) for v in a[a.index("--ausschnitt") + 1].split(",")]
-    if "--von" in a:
-        von = float(a[a.index("--von") + 1])
-    if "--bis" in a:
-        bis = float(a[a.index("--bis") + 1])
-    if "--verlauf" in a:
-        print(verlauf(a[0], a[1], ausschnitt=aus, von=von, bis=bis))
+class _ArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(1, f"{self.prog}: {message}\n")
+
+
+def _ausschnitt(text):
+    try:
+        x, y, b, h = map(int, text.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError("vier ganze Zahlen x,y,b,h erwartet") from None
+    if x < 0 or y < 0 or b <= 0 or h <= 0:
+        raise argparse.ArgumentTypeError("x,y muessen >= 0 und b,h > 0 sein")
+    return x, y, b, h
+
+
+def main(argv=None):
+    parser = _ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("video")
+    parser.add_argument("ordner")
+    parser.add_argument("--ausschnitt", type=_ausschnitt, metavar="x,y,b,h")
+    parser.add_argument("--von", type=float, default=0.0, metavar="s")
+    parser.add_argument("--bis", type=float, metavar="s")
+    parser.add_argument("--verlauf", action="store_true")
+    args = parser.parse_args(argv)
+    if not os.path.isfile(args.video):
+        parser.error("Videodatei nicht gefunden")
+    if not math.isfinite(args.von) or args.von < 0 or (
+        args.bis is not None and (not math.isfinite(args.bis) or args.bis <= args.von)
+    ):
+        parser.error("ungueltiger Zeitraum: 0 <= von < bis erwartet")
+    cap = cv2.VideoCapture(args.video)
+    try:
+        if not cap.isOpened():
+            parser.error("Videodatei kann nicht geoeffnet werden")
+        breite = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        hoehe = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        bilder = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if args.ausschnitt:
+            x, y, b, h = args.ausschnitt
+            if x + b > breite or y + h > hoehe:
+                parser.error("Ausschnitt liegt ausserhalb des Bildes")
+        if bilder > 0 and int(args.von * fps) >= bilder:
+            parser.error("Startzeit liegt ausserhalb des Videos")
+    finally:
+        cap.release()
+    if args.verlauf:
+        print(verlauf(args.video, args.ordner, ausschnitt=args.ausschnitt, von=args.von, bis=args.bis))
     else:
-        print(bewegungsbild(a[0], a[1], ausschnitt=aus, von=von, bis=bis))
-        w = wechselbild(a[0], a[1], ausschnitt=aus, von=von, bis=bis)
+        print(bewegungsbild(args.video, args.ordner, ausschnitt=args.ausschnitt, von=args.von, bis=args.bis))
+        w = wechselbild(args.video, args.ordner, ausschnitt=args.ausschnitt, von=args.von, bis=args.bis)
         print({k: v for k, v in (w or {}).items() if k != "roh"})
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 

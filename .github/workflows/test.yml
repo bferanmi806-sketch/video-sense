@@ -26,6 +26,7 @@ jobs:
         shell: bash
         run: |
           set -e
+          python tests/test_bewegungsbild_cli.py
           python tests/test_anker.py
           python tests/test_musik.py
           python tests/test_zeit.py

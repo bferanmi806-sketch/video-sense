@@ -18,6 +18,7 @@ import tempfile
 import numpy as np
 import cv2
 
+from scripts.bilddatei import schreibe_bild
 from scripts.setup import ffmpeg_problem
 
 HZ = 10                  # Abtastrate der Kurven
@@ -564,7 +565,7 @@ def raster(kacheln, labels, kopf, spalten=None, markiert=(), maxlang=AUSGABE_MAX
 
 
 def speichere_jpg(pfad, bild):
-    cv2.imwrite(pfad, bild, [cv2.IMWRITE_JPEG_QUALITY, 88])
+    schreibe_bild(pfad, bild, [cv2.IMWRITE_JPEG_QUALITY, 88])
 
 
 def spur_bild(frames, zeiten, nr, start, ende):

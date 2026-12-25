@@ -18,6 +18,7 @@ import tempfile
 import numpy as np
 import cv2
 
+from scripts.bilddatei import schreibe_bild
 from scripts.setup import ffmpeg_problem
 
 HZ = 10                  # Abtastrate der Kurven
@@ -564,7 +565,7 @@ def raster(kacheln, labels, kopf, spalten=None, markiert=(), maxlang=AUSGABE_MAX
 
 
 def speichere_jpg(pfad, bild):
-    cv2.imwrite(pfad, bild, [cv2.IMWRITE_JPEG_QUALITY, 88])
+    schreibe_bild(pfad, bild, [cv2.IMWRITE_JPEG_QUALITY, 88])
 
 
 def spur_bild(frames, zeiten, nr, start, ende):
@@ -598,6 +599,14 @@ def spur_bild(frames, zeiten, nr, start, ende):
     cv2.putText(out, t2, (out.shape[1] - tw - 6, kopf_h + h + 30), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
                 (255, 255, 255), 1, cv2.LINE_AA)
     return out
+
+
+def _plot_text(text, font):
+    """Replace characters unavailable in the font used for the title."""
+    from matplotlib import font_manager, ft2font
+
+    zeichen = ft2font.FT2Font(font_manager.findfont(font)).get_charmap()
+    return "".join(c if ord(c) in zeichen else "?" for c in text)
 
 
 def zeichne_zeitachse(pfad, d, mitte_thumbs, kamera_art):
@@ -717,7 +726,11 @@ def zeichne_zeitachse(pfad, d, mitte_thumbs, kamera_art):
     titel = "%s   %.1fs   %dx%d @ %.1f fps   %d Schnitte (rot)   Tempo: %s" % (
         os.path.basename(d["video"]["pfad"]), dauer, d["video"]["breite"], d["video"]["hoehe"], d["video"]["fps"],
         len(d["schnitte"]), ("%.0f BPM" % tempo) if tempo else "-")
-    fig.text(L, 0.955, titel, color="white", fontsize=13, fontweight="bold")
+    from matplotlib.font_manager import FontProperties
+
+    font = FontProperties(weight="bold")
+    fig.text(L, 0.955, _plot_text(titel, font), color="white", fontsize=13,
+             fontproperties=font, parse_math=False)
     ax0.set_title("Szenen (Miniatur je Abschnitt)", color="#c8ccd4", fontsize=9, loc="left", pad=22)
     fig.savefig(pfad, dpi=DPI, facecolor=fig.get_facecolor())
     plt.close(fig)

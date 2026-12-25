@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 from scripts.setup import ffmpeg_problem
@@ -22,7 +23,8 @@ sys.path.insert(0, str(PROJEKT))
 
 
 def kurzname(text):
-    s = re.sub(r"[^a-zA-Z0-9]+", "-", text).strip("-").lower()
+    text = unicodedata.normalize("NFC", text)
+    s = re.sub(r"[\W_]+", "-", text, flags=re.UNICODE).strip("-").lower()
     return s[:50] or "video"
 
 
@@ -50,7 +52,27 @@ def _hat_videospur(video):
     return "video" in aus.stdout
 
 
-def hole_video(quelle, ausgabe_basis):
+def _lokaler_ordner(pfad, basis):
+    """Reuse a report for the same file and separate colliding source paths."""
+    quelle = os.path.normcase(os.path.realpath(pfad))
+    name = kurzname(pfad.stem)
+    digest = hashlib.sha1(quelle.encode("utf-8")).hexdigest()
+    for kandidat in (basis / name, basis / f"{name}-{digest[:10]}", basis / f"{name}-{digest}"):
+        bericht = kandidat / "anker.json"
+        if not bericht.exists():
+            return kandidat
+        try:
+            vorhanden = json.loads(bericht.read_text(encoding="utf-8"))["video"]["pfad"]
+            if not isinstance(vorhanden, str) or not vorhanden:
+                raise ValueError("missing source path")
+        except (OSError, ValueError, KeyError, TypeError):
+            sys.exit(f"Vorhandener Bericht hat keinen lesbaren Quellpfad: {bericht}")
+        if os.path.normcase(os.path.realpath(vorhanden)) == quelle:
+            return kandidat
+    sys.exit(f"Kein freier Ausgabeordner fuer {pfad}")
+
+
+def hole_video(quelle, ausgabe_basis, ausgabe_fest=False):
     """Gibt (videopfad, ausgabeordner) zurueck. URLs werden mit yt-dlp geladen."""
     if re.match(r"^https?://", quelle):
         ordner = ausgabe_basis / ("url-" + hashlib.sha1(quelle.encode()).hexdigest()[:10])
@@ -89,7 +111,7 @@ def hole_video(quelle, ausgabe_basis):
     pfad = Path(quelle).expanduser().resolve()
     if not pfad.is_file():
         sys.exit(f"Datei nicht gefunden: {pfad}")
-    return pfad, ausgabe_basis / kurzname(pfad.stem)
+    return pfad, (ausgabe_basis / kurzname(pfad.stem) if ausgabe_fest else _lokaler_ordner(pfad, ausgabe_basis))
 
 
 ANGABEN = {}
@@ -440,7 +462,8 @@ def main():
         sys.exit(problem)
 
     t0 = time.time()
-    video, ordner = hole_video(a.quelle, Path(os.environ.get("VIDEO_SENSE_OUT") or PROJEKT / "ausgabe"))
+    video, ordner = hole_video(a.quelle, Path(os.environ.get("VIDEO_SENSE_OUT") or PROJEKT / "ausgabe"),
+                               ausgabe_fest=bool(a.ausgabe))
     if a.ausgabe:
         ordner = Path(a.ausgabe).resolve()
     ordner.mkdir(parents=True, exist_ok=True)

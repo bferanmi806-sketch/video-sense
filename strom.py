@@ -153,6 +153,9 @@ def zerlege(text):
     return aus
 
 
+KEIN_SCHNITT_RE = re.compile(r"\b(?:kein(?:e|en)?|ohne)\s+(?:einen\s+)?(?:harte[rn]?\s+)?schnitt(?:e|en)?\b")
+
+
 def widersprueche(e, daten):
     """Markiert Aussagen, die den Messwerten widersprechen."""
     t = (e["passiert"] + " " + e["bewegung"]).lower()
@@ -164,9 +167,9 @@ def widersprueche(e, daten):
             and not re.search(r"schnell|ruckartig|pl[oö]tzlich|sto[sß]", t):
         w.append("Modell sagt 'langsam/gleichmaessig', gemessen ist Bewegung, die abbricht und dann stillsteht.")
     if not daten.get("schnitte") and re.search(r"\bschnitt(e|en)?\b|harter wechsel|schneidet", t) \
-            and not re.search(r"kein(e|en)? (harten? )?schnitt|ohne schnitt", t):
+            and not KEIN_SCHNITT_RE.search(t):
         w.append("Modell nennt einen Schnitt, gemessen ist keiner in diesem Clip.")
-    if daten.get("schnitte") and re.search(r"kein(e|en)? (harten? )?schnitt|ohne schnitt", t):
+    if daten.get("schnitte") and KEIN_SCHNITT_RE.search(t):
         w.append(f"Modell sagt 'kein Schnitt', gemessen sind {len(daten['schnitte'])}.")
     return w
 

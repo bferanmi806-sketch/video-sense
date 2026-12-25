@@ -61,5 +61,42 @@ class ZerlegeGanzesTest(unittest.TestCase):
         self.assertEqual(aus["stimmung"], "Quiet.")
 
 
+class WiderspruecheSchnittTest(unittest.TestCase):
+    NO_CUT_SENTENCES = [
+        "Kein Schnitt.",
+        "Kein harter Schnitt, die Kamera ruht.",
+        "Ohne harten Schnitt.",
+        "Ohne einen Schnitt laeuft es weiter.",
+    ]
+
+    def test_no_cut_phrases_without_measured_cut(self):
+        for text in self.NO_CUT_SENTENCES:
+            with self.subTest(text=text):
+                self.assertEqual(
+                    strom.widersprueche({"passiert": text, "bewegung": ""}, {}),
+                    [],
+                )
+
+    def test_no_cut_phrases_with_measured_cut(self):
+        for text in self.NO_CUT_SENTENCES:
+            with self.subTest(text=text):
+                self.assertEqual(
+                    strom.widersprueche(
+                        {"passiert": text, "bewegung": ""},
+                        {"schnitte": [1.0]},
+                    ),
+                    ["Modell sagt 'kein Schnitt', gemessen sind 1."],
+                )
+
+    def test_hard_cut_without_measured_cut_still_warns(self):
+        self.assertEqual(
+            strom.widersprueche(
+                {"passiert": "Ein harter Schnitt auf das Gesicht.", "bewegung": ""},
+                {},
+            ),
+            ["Modell nennt einen Schnitt, gemessen ist keiner in diesem Clip."],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -600,6 +600,14 @@ def spur_bild(frames, zeiten, nr, start, ende):
     return out
 
 
+def _plot_text(text, font):
+    """Replace characters unavailable in the font used for the title."""
+    from matplotlib import font_manager, ft2font
+
+    zeichen = ft2font.FT2Font(font_manager.findfont(font)).get_charmap()
+    return "".join(c if ord(c) in zeichen else "?" for c in text)
+
+
 def zeichne_zeitachse(pfad, d, mitte_thumbs, kamera_art):
     import matplotlib
     matplotlib.use("Agg")
@@ -717,7 +725,11 @@ def zeichne_zeitachse(pfad, d, mitte_thumbs, kamera_art):
     titel = "%s   %.1fs   %dx%d @ %.1f fps   %d Schnitte (rot)   Tempo: %s" % (
         os.path.basename(d["video"]["pfad"]), dauer, d["video"]["breite"], d["video"]["hoehe"], d["video"]["fps"],
         len(d["schnitte"]), ("%.0f BPM" % tempo) if tempo else "-")
-    fig.text(L, 0.955, titel, color="white", fontsize=13, fontweight="bold")
+    from matplotlib.font_manager import FontProperties
+
+    font = FontProperties(weight="bold")
+    fig.text(L, 0.955, _plot_text(titel, font), color="white", fontsize=13,
+             fontproperties=font, parse_math=False)
     ax0.set_title("Szenen (Miniatur je Abschnitt)", color="#c8ccd4", fontsize=9, loc="left", pad=22)
     fig.savefig(pfad, dpi=DPI, facecolor=fig.get_facecolor())
     plt.close(fig)
